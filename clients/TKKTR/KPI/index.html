@@ -928,18 +928,53 @@ footer .release{margin-top:var(--space-1)}
   show();
 })();
 
-/* TWH embed auto-height module v1 */
+/* TWH embed auto-height module v2 */
 (function () {
   "use strict";
-  if (window.self === window.top) { return; }
+  if (window.self === window.top) return;
+  const content = document.querySelector(".wrap");
+  if (!content) return;
+  const end = document.createElement("div");
+  end.id = "twh-content-end";
+  end.setAttribute("aria-hidden", "true");
+  end.style.cssText = "height:0;margin:0;padding:0;border:0;clear:both;";
+  content.insertAdjacentElement("afterend", end);
+  let lastHeight = 0;
+  let lastWidth = window.innerWidth;
+  let pending = false;
   function postHeight() {
-    var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
-    window.parent.postMessage({ twhEmbed: true, height: h }, "*");
+    pending = false;
+    const height = Math.ceil(end.getBoundingClientRect().top + window.scrollY);
+    if (height <= 0 || height === lastHeight) return;
+    lastHeight = height;
+    window.parent.postMessage({
+      type: "twh-dashboard-height",
+      twhEmbed: true,
+      height: height
+    }, "*");
   }
-  if ("ResizeObserver" in window) { new ResizeObserver(postHeight).observe(document.documentElement); }
-  else { window.addEventListener("resize", postHeight); }
-  window.addEventListener("load", postHeight);
-  document.addEventListener("DOMContentLoaded", postHeight);
+  function scheduleHeight() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(postHeight);
+  }
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(scheduleHeight);
+    observer.observe(content);
+  }
+  document.addEventListener("toggle", scheduleHeight, true);
+  document.addEventListener("click", scheduleHeight);
+  document.addEventListener("transitionend", scheduleHeight);
+  document.addEventListener("load", scheduleHeight, true);
+  window.addEventListener("resize", function () {
+    if (window.innerWidth !== lastWidth) {
+      lastWidth = window.innerWidth;
+      scheduleHeight();
+    }
+  });
+  window.addEventListener("load", scheduleHeight);
+  if (document.fonts) document.fonts.ready.then(scheduleHeight);
+  scheduleHeight();
 })();
 </script>
 </body>
